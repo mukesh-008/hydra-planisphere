@@ -19,8 +19,13 @@
   const hudRestartBtn = document.getElementById("hudRestartBtn");
 
   const STORAGE_KEY = "hydra_lanisphere_best";
-  let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
-  bestEl.textContent = bestScore;
+  let bestScore = 0;
+  try {
+    bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
+  } catch {
+    bestScore = 0;
+  }
+  if (bestEl) bestEl.textContent = bestScore;
 
   let width = window.innerWidth;
   let height = window.innerHeight;
