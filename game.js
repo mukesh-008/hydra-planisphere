@@ -67,13 +67,78 @@
 
   const player = {
     x: width * 0.5,
-    y: height * 0.7,
+    y: height * 0.72,
     vx: 0,
     vy: 0,
     radius: 13,
-    speed: 360,
+    speed: 280,
+    facing: 1, // 1 = right, -1 = left
+    moving: false,
+    walkTime: 0,
     segments: []
   };
+
+  function getWorldObstacles() {
+    const horizonY = height * 0.42;
+    const walls = [
+      // Left and right aqueduct boundary walls
+      { x: 0, y: horizonY, w: 18, h: height - horizonY },
+      { x: width - 18, y: horizonY, w: 18, h: height - horizonY },
+      // Top aqueduct parapet wall
+      { x: 0, y: horizonY - 12, w: width, h: 16 },
+      // Bottom basin wall
+      { x: 0, y: height - 14, w: width, h: 14 },
+      // Solid stone barrier pillars inside the arena
+      { x: width * 0.16, y: height * 0.54, w: width * 0.12, h: 30 },
+      { x: width * 0.72, y: height * 0.54, w: width * 0.12, h: 30 }
+    ];
+
+    const lockedGate = {
+      x: width * 0.41,
+      y: height * 0.46,
+      w: width * 0.18,
+      h: 24,
+      locked: true
+    };
+
+    const hazards = [
+      { x: width * 0.08, y: height * 0.78, w: width * 0.13, h: 28 },
+      { x: width * 0.79, y: height * 0.78, w: width * 0.13, h: 28 }
+    ];
+
+    return { walls, lockedGate, hazards };
+  }
+
+  function resolveCircleRect(cx, cy, r, rect) {
+    const closestX = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < r * r) {
+      const dist = Math.sqrt(distSq);
+      if (dist === 0) {
+        // Inside rect fallback: push out nearest side
+        const left = cx - rect.x;
+        const right = rect.x + rect.w - cx;
+        const top = cy - rect.y;
+        const bottom = rect.y + rect.h - cy;
+        const m = Math.min(left, right, top, bottom);
+        if (m === left) return { x: rect.x - r, y: cy, hit: true };
+        if (m === right) return { x: rect.x + rect.w + r, y: cy, hit: true };
+        if (m === top) return { x: cx, y: rect.y - r, hit: true };
+        return { x: cx, y: rect.y + rect.h + r, hit: true };
+      }
+      const overlap = r - dist;
+      return {
+        x: cx + (dx / dist) * overlap,
+        y: cy + (dy / dist) * overlap,
+        hit: true
+      };
+    }
+    return { x: cx, y: cy, hit: false };
+  }
 
   let orbs = [];
   let shards = [];
@@ -445,40 +510,170 @@
     ctx.fillRect(0, horizonY - 22, width, 60);
   }
 
+  function drawObstacles(time) {
+    const { walls, lockedGate, hazards } = getWorldObstacles();
+
+    // Stone walls & barriers
+    for (const w of walls) {
+      ctx.fillStyle = "#06111c";
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+      ctx.strokeStyle = "#1a4661";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(w.x, w.y, w.w, w.h);
+      ctx.fillStyle = "rgba(43, 230, 123, 0.12)";
+      ctx.fillRect(w.x, w.y, w.w, 3);
+    }
+
+    // Locked floodgate
+    if (lockedGate.locked) {
+      ctx.save();
+      ctx.fillStyle = "#091520";
+      ctx.fillRect(lockedGate.x, lockedGate.y, lockedGate.w, lockedGate.h);
+      ctx.strokeStyle = "#ff4f6d";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(lockedGate.x, lockedGate.y, lockedGate.w, lockedGate.h);
+
+      // Gate iron bars
+      const bars = 6;
+      ctx.strokeStyle = "#22465a";
+      ctx.lineWidth = 2;
+      for (let i = 1; i < bars; i++) {
+        const bx = lockedGate.x + (lockedGate.w / bars) * i;
+        ctx.beginPath();
+        ctx.moveTo(bx, lockedGate.y);
+        ctx.lineTo(bx, lockedGate.y + lockedGate.h);
+        ctx.stroke();
+      }
+
+      // Glowing lock sigil
+      const lx = lockedGate.x + lockedGate.w * 0.5;
+      const ly = lockedGate.y + lockedGate.h * 0.5;
+      const pulse = 0.7 + Math.sin(time * 4) * 0.3;
+      ctx.fillStyle = `rgba(255, 79, 109, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#091520";
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Spike / toxic hazards
+    for (const h of hazards) {
+      ctx.save();
+      ctx.fillStyle = "rgba(60, 10, 22, 0.85)";
+      ctx.fillRect(h.x, h.y, h.w, h.h);
+      ctx.strokeStyle = "rgba(255, 79, 109, 0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(h.x, h.y, h.w, h.h);
+
+      const spikeCount = Math.max(4, Math.floor(h.w / 18));
+      const sw = h.w / spikeCount;
+      ctx.fillStyle = "#ff4f6d";
+      for (let i = 0; i < spikeCount; i++) {
+        const sx = h.x + i * sw;
+        ctx.beginPath();
+        ctx.moveTo(sx + 2, h.y + h.h - 3);
+        ctx.lineTo(sx + sw * 0.5, h.y + 4);
+        ctx.lineTo(sx + sw - 2, h.y + h.h - 3);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   function drawPlayer(time) {
-    // Draw trailing Hydra body segments
+    // Draw trailing Hydra energy segments
     for (let i = player.segments.length - 1; i >= 1; i--) {
       const seg = player.segments[i];
       const t = 1 - i / player.segments.length;
-      const r = Math.max(5, player.radius * (0.45 + t * 0.45));
-      ctx.fillStyle = `rgba(25, 185, 192, ${0.28 + t * 0.45})`;
+      const r = Math.max(4, player.radius * (0.35 + t * 0.35));
+      ctx.fillStyle = `rgba(43, 230, 123, ${0.18 + t * 0.32})`;
       ctx.beginPath();
       ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Hydra head core
-    const glow = ctx.createRadialGradient(player.x, player.y, 2, player.x, player.y, player.radius * 2.4);
-    glow.addColorStop(0, "rgba(158, 247, 232, 0.95)");
-    glow.addColorStop(0.45, "rgba(56, 232, 212, 0.55)");
-    glow.addColorStop(1, "rgba(56, 232, 212, 0)");
+    // Ground contact shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(player.x, player.y + player.radius - 1, player.radius * 0.9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated Hydra Knight / Explorer sprite
+    const bob = player.moving ? Math.sin(player.walkTime * 14) * 2.5 : Math.sin(time * 3.5) * 1;
+    const legSwing = player.moving ? Math.sin(player.walkTime * 14) * 4 : 0;
+
+    ctx.save();
+    ctx.translate(player.x, player.y + bob);
+    ctx.scale(player.facing, 1);
+
+    // Aura glow
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, player.radius * 2.1);
+    glow.addColorStop(0, "rgba(142, 255, 189, 0.45)");
+    glow.addColorStop(0.5, "rgba(43, 230, 123, 0.2)");
+    glow.addColorStop(1, "rgba(43, 230, 123, 0)");
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius * 2.4, 0, Math.PI * 2);
+    ctx.arc(0, 0, player.radius * 2.1, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#c8fff6";
+    // Legs
+    ctx.strokeStyle = "#1d7a58";
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(player.x, player.y, player.radius * (0.95 + Math.sin(time * 6) * 0.06), 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(-4, 5);
+    ctx.lineTo(-4 - legSwing, 12);
+    ctx.moveTo(4, 5);
+    ctx.lineTo(4 + legSwing, 12);
+    ctx.stroke();
 
-    // Small lateral hydra fins
-    ctx.strokeStyle = "rgba(56, 232, 212, 0.85)";
+    // Dark blue cloak / torso
+    ctx.fillStyle = "#0b2a42";
+    ctx.strokeStyle = "#2be67b";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-8, -4);
+    ctx.lineTo(8, -4);
+    ctx.lineTo(10, 8);
+    ctx.lineTo(-10, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Head / helmet
+    ctx.fillStyle = "#0e3b5c";
+    ctx.beginPath();
+    ctx.arc(0, -8, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#8effbd";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    // Glowing green visor eye
+    ctx.fillStyle = "#8effbd";
+    ctx.shadowColor = "#2be67b";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.ellipse(3, -8, 3.2, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Small hydra crest fin
+    ctx.strokeStyle = "#2be67b";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(player.x - player.radius - 6, player.y + 4);
-    ctx.quadraticCurveTo(player.x, player.y - player.radius - 6, player.x + player.radius + 6, player.y + 4);
+    ctx.moveTo(-2, -16);
+    ctx.lineTo(-7, -20);
+    ctx.moveTo(2, -16);
+    ctx.lineTo(-2, -21);
     ctx.stroke();
+
+    ctx.restore();
   }
 
   function drawOrbs(time) {
@@ -545,7 +740,7 @@
 
     elapsed += dt;
 
-    // Player movement (keyboard overrides pointer when held)
+    // Player movement via WASD and Arrow keys
     let ix = 0;
     let iy = 0;
     if (keys.has("arrowleft") || keys.has("a")) ix -= 1;
@@ -553,24 +748,42 @@
     if (keys.has("arrowup") || keys.has("w")) iy -= 1;
     if (keys.has("arrowdown") || keys.has("s")) iy += 1;
 
-    if (ix !== 0 || iy !== 0) {
+    player.moving = ix !== 0 || iy !== 0;
+    if (player.moving) {
       const len = Math.hypot(ix, iy);
       player.vx = (ix / len) * player.speed;
       player.vy = (iy / len) * player.speed;
+      if (ix !== 0) player.facing = ix > 0 ? 1 : -1;
+      player.walkTime += dt;
       player.x += player.vx * dt;
       player.y += player.vy * dt;
-    } else if (pointer.active) {
-      const dx = pointer.x - player.x;
-      const dy = pointer.y - player.y;
-      player.x += dx * Math.min(1, dt * 8);
-      player.y += dy * Math.min(1, dt * 8);
+    } else {
+      player.vx = 0;
+      player.vy = 0;
     }
 
-    // Clamp to aqueduct basin bounds
-    const pad = player.radius + 10;
-    const minY = height * 0.32;
-    player.x = Math.max(pad, Math.min(width - pad, player.x));
-    player.y = Math.max(minY, Math.min(height - pad, player.y));
+    // Collision detection against walls, locked gate, and hazards
+    const { walls, lockedGate, hazards } = getWorldObstacles();
+    for (const w of walls) {
+      const res = resolveCircleRect(player.x, player.y, player.radius, w);
+      player.x = res.x;
+      player.y = res.y;
+    }
+
+    if (lockedGate.locked) {
+      const res = resolveCircleRect(player.x, player.y, player.radius, lockedGate);
+      player.x = res.x;
+      player.y = res.y;
+    }
+
+    for (const h of hazards) {
+      const res = resolveCircleRect(player.x, player.y, player.radius, h);
+      if (res.hit) {
+        player.x = res.x;
+        player.y = res.y;
+        burst(player.x, player.y, "#ff4f6d", 8);
+      }
+    }
 
     // Update trailing Hydra segments
     if (player.segments.length > 0) {
@@ -652,6 +865,7 @@
 
     update(dt);
     drawDarkDeltaAqueduct(time);
+    drawObstacles(time);
     drawOrbs(time);
     drawShards();
     drawPlayer(time);
