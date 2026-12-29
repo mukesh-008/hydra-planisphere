@@ -48,6 +48,19 @@
   ];
 
   let stunTimer = 0;
+  let invulnTimer = 0;
+
+  function damagePlayer(amount = 1) {
+    if (invulnTimer > 0 || gameState !== "playing") return;
+    playerHealth = Math.max(0, playerHealth - amount);
+    invulnTimer = 0.85;
+    stunTimer = 0.3;
+    burst(player.x, player.y, "#ff4f6d", 14);
+    updateHUD();
+    if (playerHealth <= 0) {
+      endGame();
+    }
+  }
 
   function drawFloodgateLocks(time) {
     for (const fg of floodgateLocks) {
@@ -1481,6 +1494,9 @@
     if (stunTimer > 0) {
       stunTimer = Math.max(0, stunTimer - dt);
     }
+    if (invulnTimer > 0) {
+      invulnTimer = Math.max(0, invulnTimer - dt);
+    }
 
     updateHUD();
 
@@ -1525,8 +1541,8 @@
       if (res.hit) {
         player.x = res.x;
         player.y = res.y;
-        stunTimer = 0.28;
-        burst(player.x, player.y, "#ff4f6d", 10);
+        damagePlayer(1);
+        if (gameState !== "playing") return;
       }
     }
 
@@ -1538,8 +1554,8 @@
       if (res.hit) {
         player.x = res.x;
         player.y = res.y;
-        stunTimer = 0.35;
-        burst(player.x, player.y, "#ff4f6d", 12);
+        damagePlayer(1);
+        if (gameState !== "playing") return;
       }
     }
 
@@ -1588,8 +1604,8 @@
           const len = Math.hypot(dx, dy);
           player.x += (dx / len) * 18;
           player.y += (dy / len) * 18;
-          stunTimer = 0.3;
-          burst(player.x, player.y, "#ff4f6d", 10);
+          damagePlayer(1);
+          if (gameState !== "playing") return;
         }
       }
     }
