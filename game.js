@@ -181,66 +181,115 @@
     }
   }
 
+  function drawGlyph(x, y, size, seed, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.strokeStyle = `rgba(43, 230, 123, ${alpha})`;
+    ctx.fillStyle = `rgba(43, 230, 123, ${alpha * 0.25})`;
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = "rgba(43, 230, 123, 0.85)";
+    ctx.shadowBlur = 10;
+
+    const kind = seed % 3;
+    ctx.beginPath();
+    if (kind === 0) {
+      // Diamond rune with vertical bar
+      ctx.moveTo(0, -size);
+      ctx.lineTo(size * 0.7, 0);
+      ctx.lineTo(0, size);
+      ctx.lineTo(-size * 0.7, 0);
+      ctx.closePath();
+      ctx.moveTo(0, -size * 0.55);
+      ctx.lineTo(0, size * 0.55);
+    } else if (kind === 1) {
+      // Concentric ancient circle + chevron
+      ctx.arc(0, 0, size * 0.65, 0, Math.PI * 2);
+      ctx.moveTo(-size * 0.45, size * 0.15);
+      ctx.lineTo(0, -size * 0.4);
+      ctx.lineTo(size * 0.45, size * 0.15);
+    } else {
+      // Trident / aqueduct glyph
+      ctx.moveTo(-size * 0.5, -size * 0.5);
+      ctx.lineTo(-size * 0.5, size * 0.2);
+      ctx.lineTo(size * 0.5, size * 0.2);
+      ctx.lineTo(size * 0.5, -size * 0.5);
+      ctx.moveTo(0, -size * 0.8);
+      ctx.lineTo(0, size * 0.8);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function drawDarkDeltaAqueduct(time) {
     const horizonY = height * 0.42;
 
-    // 1. Deep night sky over the delta
+    // 1. Deep black-to-dark-blue sky
     const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-    skyGrad.addColorStop(0, "#04080c");
-    skyGrad.addColorStop(0.55, "#0a1721");
-    skyGrad.addColorStop(1, "#102833");
+    skyGrad.addColorStop(0, "#020408");
+    skyGrad.addColorStop(0.55, "#051120");
+    skyGrad.addColorStop(1, "#082132");
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, horizonY);
 
-    // 2. Subtle misty moon glow behind the aqueduct
-    const moonX = width * 0.5;
-    const moonY = horizonY * 0.58;
-    const moonGrad = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, Math.min(width, height) * 0.38);
-    moonGrad.addColorStop(0, "rgba(110, 210, 218, 0.2)");
-    moonGrad.addColorStop(0.4, "rgba(25, 95, 112, 0.12)");
-    moonGrad.addColorStop(1, "rgba(10, 24, 34, 0)");
+    // Subtle green-blue atmospheric glow above the central ancient structure
+    const glowX = width * 0.5;
+    const glowY = horizonY * 0.56;
+    const moonGrad = ctx.createRadialGradient(glowX, glowY, 10, glowX, glowY, Math.min(width, height) * 0.4);
+    moonGrad.addColorStop(0, "rgba(43, 230, 123, 0.14)");
+    moonGrad.addColorStop(0.45, "rgba(10, 58, 92, 0.18)");
+    moonGrad.addColorStop(1, "rgba(2, 6, 12, 0)");
     ctx.fillStyle = moonGrad;
     ctx.fillRect(0, 0, width, horizonY);
 
-    // 3. Far delta silhouette ridges
-    ctx.fillStyle = "#08131a";
-    ctx.beginPath();
-    ctx.moveTo(0, horizonY);
-    for (let x = 0; x <= width; x += 60) {
-      const ridge = Math.sin(x * 0.008) * 18 + Math.cos(x * 0.021) * 10;
-      ctx.lineTo(x, horizonY - 26 + ridge);
+    // 2. Distant ancient structures (stepped spires & monoliths)
+    ctx.fillStyle = "#040b14";
+    const structures = [
+      { x: width * 0.12, w: 46, h: 115 },
+      { x: width * 0.26, w: 68, h: 90 },
+      { x: width * 0.5 - 52, w: 104, h: 145 },
+      { x: width * 0.72, w: 60, h: 100 },
+      { x: width * 0.86, w: 42, h: 128 }
+    ];
+    for (let i = 0; i < structures.length; i++) {
+      const s = structures[i];
+      ctx.fillStyle = "#040c16";
+      ctx.fillRect(s.x, horizonY - s.h, s.w, s.h);
+      // Stepped crown
+      ctx.fillRect(s.x + s.w * 0.18, horizonY - s.h - 18, s.w * 0.64, 18);
+      ctx.fillRect(s.x + s.w * 0.34, horizonY - s.h - 32, s.w * 0.32, 14);
+      // Dark blue stone trim
+      ctx.fillStyle = "rgba(32, 84, 128, 0.25)";
+      ctx.fillRect(s.x + 2, horizonY - s.h, 3, s.h);
+      // Glowing symbol on tallest spires
+      const pulse = 0.45 + Math.sin(time * 2 + i * 1.4) * 0.3;
+      drawGlyph(s.x + s.w * 0.5, horizonY - s.h * 0.58, 10, i, pulse);
     }
-    ctx.lineTo(width, horizonY);
-    ctx.closePath();
-    ctx.fill();
 
-    // 4. Monumental dark stone aqueduct spanning the horizon
-    const archTop = horizonY - Math.min(130, height * 0.19);
-    const archBottom = horizonY + 8;
-    const archSpan = Math.max(92, Math.min(150, width / 9));
+    // 3. Monumental stone aqueduct bridge with arches & floodgates
+    const archTop = horizonY - Math.min(118, height * 0.17);
+    const archBottom = horizonY + 12;
+    const archSpan = Math.max(96, Math.min(156, width / 8.5));
     const archCount = Math.ceil(width / archSpan) + 1;
     const pillarW = archSpan * 0.26;
     const openingW = archSpan - pillarW;
 
-    ctx.fillStyle = "#0b161d";
+    ctx.fillStyle = "#050d16";
     ctx.fillRect(0, archTop, width, 20);
-    ctx.fillStyle = "#162c38";
+    ctx.fillStyle = "#0e293d";
     ctx.fillRect(0, archTop + 20, width, 4);
 
-    // Aqueduct pillars and arches
     for (let i = 0; i < archCount; i++) {
       const x = i * archSpan;
-      // Pillar
-      ctx.fillStyle = "#091218";
+      // Stone pillar
+      ctx.fillStyle = "#040b12";
       ctx.fillRect(x, archTop + 20, pillarW, archBottom - (archTop + 20));
-      // Subtle highlight edge
-      ctx.fillStyle = "rgba(68, 168, 184, 0.09)";
+      ctx.fillStyle = "rgba(38, 102, 142, 0.18)";
       ctx.fillRect(x + pillarW - 3, archTop + 20, 3, archBottom - (archTop + 20));
 
-      // Arch curve
+      // Archway
       const cx = x + pillarW + openingW * 0.5;
       const archR = openingW * 0.5;
-      ctx.fillStyle = "#091218";
+      ctx.fillStyle = "#040b12";
       ctx.beginPath();
       ctx.moveTo(x + pillarW, archTop + 20);
       ctx.lineTo(x + archSpan, archTop + 20);
@@ -249,47 +298,137 @@
       ctx.closePath();
       ctx.fill();
 
-      // Tiny faint aqua lantern glow on alternate pillars
-      if (i % 2 === 0) {
-        const lx = x + pillarW * 0.5;
-        const ly = archTop + 34;
-        const pulse = 0.65 + Math.sin(time * 2.2 + i) * 0.2;
-        const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, 18);
-        lg.addColorStop(0, `rgba(56, 232, 212, ${0.42 * pulse})`);
-        lg.addColorStop(1, "rgba(56, 232, 212, 0)");
-        ctx.fillStyle = lg;
+      // Floodgates inside every other arch (metal grates + falling green-blue water)
+      if (i % 2 === 1) {
+        const gateX = x + pillarW + 6;
+        const gateW = openingW - 12;
+        const gateTop = archTop + 28;
+        const gateH = archBottom - gateTop;
+
+        ctx.fillStyle = "rgba(6, 20, 32, 0.85)";
+        ctx.fillRect(gateX, gateTop, gateW, gateH);
+
+        // Vertical iron bars
+        ctx.strokeStyle = "#163344";
+        ctx.lineWidth = 2;
+        for (let b = 0; b <= 4; b++) {
+          const bx = gateX + (gateW / 4) * b;
+          ctx.beginPath();
+          ctx.moveTo(bx, gateTop);
+          ctx.lineTo(bx, archBottom);
+          ctx.stroke();
+        }
+        // Horizontal crossbars
         ctx.beginPath();
-        ctx.arc(lx, ly, 18, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(gateX, gateTop + gateH * 0.35);
+        ctx.lineTo(gateX + gateW, gateTop + gateH * 0.35);
+        ctx.moveTo(gateX, gateTop + gateH * 0.7);
+        ctx.lineTo(gateX + gateW, gateTop + gateH * 0.7);
+        ctx.stroke();
+
+        // Cascading runoff stream from floodgate
+        const flowOffset = (time * 60 + i * 23) % 24;
+        const streamGrad = ctx.createLinearGradient(0, archBottom - 6, 0, archBottom + 36);
+        streamGrad.addColorStop(0, "rgba(43, 230, 123, 0.32)");
+        streamGrad.addColorStop(1, "rgba(10, 48, 72, 0)");
+        ctx.fillStyle = streamGrad;
+        ctx.fillRect(gateX + 4, archBottom - 6, gateW - 8, 42);
+
+        ctx.strokeStyle = "rgba(110, 255, 178, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, archBottom - 4 + flowOffset * 0.5);
+        ctx.lineTo(cx - 8, archBottom + 10 + flowOffset * 0.5);
+        ctx.moveTo(cx + 8, archBottom + 4 + flowOffset * 0.4);
+        ctx.lineTo(cx + 8, archBottom + 18 + flowOffset * 0.4);
+        ctx.stroke();
+      } else {
+        // Green rune emblem on solid pillars
+        const lx = x + pillarW * 0.5;
+        const ly = archTop + 42;
+        const pulse = 0.5 + Math.sin(time * 2.4 + i) * 0.3;
+        drawGlyph(lx, ly, 7, i, pulse);
       }
     }
 
-    // 5. Lower dark delta water basin
+    // 4. Lower dark blue / black water basin
     const waterGrad = ctx.createLinearGradient(0, horizonY, 0, height);
-    waterGrad.addColorStop(0, "#0b1f29");
-    waterGrad.addColorStop(0.35, "#07141c");
-    waterGrad.addColorStop(1, "#03090e");
+    waterGrad.addColorStop(0, "#061a2c");
+    waterGrad.addColorStop(0.45, "#04101d");
+    waterGrad.addColorStop(1, "#010509");
     ctx.fillStyle = waterGrad;
     ctx.fillRect(0, horizonY, width, height - horizonY);
 
-    // 6. Branching aqueduct delta channels (perspective lanes)
+    // 5. Interconnected water channels (main lanes + cross-canals)
+    const channelColor = "rgba(18, 92, 118, 0.28)";
+    const edgeColor = "rgba(43, 230, 123, 0.14)";
     ctx.save();
-    ctx.strokeStyle = "rgba(42, 168, 180, 0.14)";
-    ctx.lineWidth = 2;
-    const laneCount = 5;
-    for (let i = -Math.floor(laneCount / 2); i <= Math.floor(laneCount / 2); i++) {
-      const topX = width * 0.5 + i * (width * 0.08);
-      const botX = width * 0.5 + i * (width * 0.26);
+    for (let i = -2; i <= 2; i++) {
+      const topX = width * 0.5 + i * (width * 0.085);
+      const botX = width * 0.5 + i * (width * 0.25);
+      const topW = 14;
+      const botW = 46;
+
+      ctx.fillStyle = channelColor;
       ctx.beginPath();
-      ctx.moveTo(topX, horizonY);
-      ctx.lineTo(botX, height);
+      ctx.moveTo(topX - topW * 0.5, horizonY);
+      ctx.lineTo(topX + topW * 0.5, horizonY);
+      ctx.lineTo(botX + botW * 0.5, height);
+      ctx.lineTo(botX - botW * 0.5, height);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = edgeColor;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+
+    // Horizontal interconnected cross-channels
+    const crossLevels = [0.54, 0.7, 0.86];
+    for (let c = 0; c < crossLevels.length; c++) {
+      const cy = height * crossLevels[c];
+      const ch = 12 + c * 6;
+      ctx.fillStyle = "rgba(8, 36, 54, 0.55)";
+      ctx.fillRect(0, cy - ch * 0.5, width, ch);
+      ctx.strokeStyle = "rgba(43, 230, 123, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, cy - ch * 0.5);
+      ctx.lineTo(width, cy - ch * 0.5);
+      ctx.moveTo(0, cy + ch * 0.5);
+      ctx.lineTo(width, cy + ch * 0.5);
       ctx.stroke();
     }
     ctx.restore();
 
-    // 7. Flowing bioluminescent water ripples
+    // 6. Stone platforms flanking the channels with glowing runes
+    const platforms = [
+      { x: width * 0.07, y: height * 0.57, w: width * 0.14, h: 36, s: 0 },
+      { x: width * 0.79, y: height * 0.57, w: width * 0.14, h: 36, s: 1 },
+      { x: width * 0.18, y: height * 0.74, w: width * 0.12, h: 42, s: 2 },
+      { x: width * 0.7, y: height * 0.74, w: width * 0.12, h: 42, s: 0 }
+    ];
+    for (const p of platforms) {
+      // Platform drop shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.fillRect(p.x + 6, p.y + 8, p.w, p.h);
+      // Stone slab
+      ctx.fillStyle = "#081421";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = "#163a52";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+      // Top bevel highlight
+      ctx.fillStyle = "rgba(43, 230, 123, 0.14)";
+      ctx.fillRect(p.x, p.y, p.w, 3);
+      // Glowing symbol carved into platform
+      const pulse = 0.4 + Math.sin(time * 2.1 + p.s * 2) * 0.35;
+      drawGlyph(p.x + p.w * 0.5, p.y + p.h * 0.54, 9, p.s, pulse);
+    }
+
+    // 7. Flowing green-blue water ripples
     for (const r of ripples) {
-      ctx.strokeStyle = `rgba(56, 232, 212, ${r.alpha})`;
+      ctx.strokeStyle = `rgba(43, 230, 123, ${r.alpha})`;
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(r.x, r.y);
@@ -297,13 +436,13 @@
       ctx.stroke();
     }
 
-    // 8. Soft horizon mist band
-    const mistGrad = ctx.createLinearGradient(0, horizonY - 24, 0, horizonY + 42);
-    mistGrad.addColorStop(0, "rgba(18, 48, 58, 0)");
-    mistGrad.addColorStop(0.5, "rgba(22, 62, 74, 0.26)");
-    mistGrad.addColorStop(1, "rgba(8, 22, 30, 0)");
+    // 8. Low horizon mist blending aqueduct into the delta
+    const mistGrad = ctx.createLinearGradient(0, horizonY - 22, 0, horizonY + 38);
+    mistGrad.addColorStop(0, "rgba(4, 18, 32, 0)");
+    mistGrad.addColorStop(0.5, "rgba(12, 48, 56, 0.34)");
+    mistGrad.addColorStop(1, "rgba(4, 16, 28, 0)");
     ctx.fillStyle = mistGrad;
-    ctx.fillRect(0, horizonY - 24, width, 66);
+    ctx.fillRect(0, horizonY - 22, width, 60);
   }
 
   function drawPlayer(time) {

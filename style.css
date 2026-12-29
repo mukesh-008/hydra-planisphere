@@ -1,12 +1,12 @@
 :root {
-  --bg-deep: #050a0f;
-  --bg-slate: #0b161e;
-  --accent-aqua: #38e8d4;
-  --accent-cyan: #19a7b8;
-  --accent-gold: #9ef7e8;
+  --bg-deep: #020509;
+  --bg-slate: #061321;
+  --accent-aqua: #2be67b;
+  --accent-cyan: #158f65;
+  --accent-gold: #8effbd;
   --danger: #ff4f6d;
-  --text-main: #e6f6f7;
-  --text-muted: #7ea3ad;
+  --text-main: #dff7eb;
+  --text-muted: #5d8f82;
 }
 
 * {
