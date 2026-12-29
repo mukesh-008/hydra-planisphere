@@ -617,6 +617,62 @@
     ctx.arc(0, 0, outerR, 0, Math.PI * 2);
     ctx.fill();
 
+    // Hidden Hydra constellation pattern revealed as wheels align
+    const constellation = [
+      { x: -16, y: -22, ring: 0 },
+      { x: 0, y: -32, ring: 0 },
+      { x: 18, y: -14, ring: 0 },
+      { x: 42, y: -28, ring: 1 },
+      { x: 26, y: 36, ring: 1 },
+      { x: -18, y: 46, ring: 1 },
+      { x: -58, y: 28, ring: 2 },
+      { x: -64, y: -16, ring: 2 },
+      { x: -34, y: -62, ring: 2 }
+    ];
+
+    const ringCloseness = planisphere.rings.map((r) => {
+      const diff = Math.abs(normalizeAngle(r.angle));
+      return Math.max(0, 1 - diff / 0.85);
+    });
+
+    // Draw hidden constellation lines (fade in as rings align)
+    for (let i = 0; i < constellation.length - 1; i++) {
+      const a = constellation[i];
+      const b = constellation[i + 1];
+      const vis = Math.min(ringCloseness[a.ring], ringCloseness[b.ring]);
+      const lineAlpha = planisphere.aligned ? 0.92 : 0.08 + vis * 0.72;
+      ctx.save();
+      ctx.strokeStyle = planisphere.aligned
+        ? `rgba(142, 255, 189, ${lineAlpha})`
+        : `rgba(43, 230, 123, ${lineAlpha})`;
+      ctx.lineWidth = planisphere.aligned ? 2.2 : 1.4;
+      if (planisphere.aligned || vis > 0.55) {
+        ctx.shadowColor = "rgba(43, 230, 123, 0.85)";
+        ctx.shadowBlur = 10;
+      }
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw constellation glowing stars
+    for (let i = 0; i < constellation.length; i++) {
+      const st = constellation[i];
+      const vis = planisphere.aligned ? 1 : ringCloseness[st.ring];
+      const twinkle = 0.75 + Math.sin(time * 4 + i * 1.3) * 0.25;
+      const r = 2 + vis * 2.5;
+      ctx.save();
+      ctx.fillStyle = `rgba(190, 255, 215, ${(0.18 + vis * 0.82) * twinkle})`;
+      ctx.shadowColor = "rgba(43, 230, 123, 0.9)";
+      ctx.shadowBlur = vis > 0.3 ? 12 : 3;
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Top meridian alignment marker
     ctx.fillStyle = planisphere.aligned ? "#8effbd" : "#2be67b";
     ctx.beginPath();
