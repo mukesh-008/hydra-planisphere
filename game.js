@@ -17,6 +17,7 @@
   const overlayDesc = document.getElementById("overlayDesc");
   const startBtn = document.getElementById("startBtn");
   const hudRestartBtn = document.getElementById("hudRestartBtn");
+  const hudHintBtn = document.getElementById("hudHintBtn");
 
   const STORAGE_KEY = "hydra_lanisphere_best";
   let bestScore = 0;
@@ -201,6 +202,12 @@
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     keys.add(k);
+    if (k === "h") {
+      e.preventDefault();
+      useHint();
+      return;
+    }
+
     if (k === "r") {
       e.preventDefault();
       startGame(currentLevel);
@@ -290,10 +297,16 @@
   if (hudRestartBtn) {
     hudRestartBtn.addEventListener("click", () => startGame(currentLevel));
   }
+  if (hudHintBtn) {
+    hudHintBtn.addEventListener("click", useHint);
+  }
 
   let gameState = "menu"; // menu | playing | gameover | complete
   let currentLevel = 1;
   let playerHealth = 3;
+  let hintsLeft = 10;
+  let hintMessage = "";
+  let hintTimer = 0;
   let score = 0;
   let elapsed = 0;
   let lastTime = performance.now();
@@ -411,9 +424,54 @@
     }
   }
 
+  function useHint() {
+    if (gameState !== "playing") return;
+    if (hintsLeft <= 0) {
+      hintMessage = "No hints left for this level.";
+      hintTimer = 2.5;
+      updateHUD();
+      return;
+    }
+
+    hintsLeft -= 1;
+    if (planisphere.aligned) {
+      hintMessage = "HINT: The sky portal is open! Walk north into the central gateway.";
+    } else if (currentLevel === 1) {
+      // Find the ring farthest from alignment and tell the player how to rotate it
+      let targetIdx = -1;
+      let maxDiff = 0;
+      planisphere.rings.forEach((r, idx) => {
+        const diff = normalizeAngle(r.targetAngle);
+        if (Math.abs(diff) >= 0.22 && Math.abs(diff) > Math.abs(maxDiff)) {
+          maxDiff = diff;
+          targetIdx = idx;
+        }
+      });
+      if (targetIdx !== -1) {
+        planisphere.activeRing = targetIdx;
+        const keyDir = maxDiff > 0 ? "Q (counter-clockwise)" : "E (clockwise)";
+        hintMessage = `HINT: Wheel ${targetIdx + 1} selected — rotate with ${keyDir} to align to top.`;
+      } else {
+        hintMessage = "HINT: All wheels are nearly aligned — keep rotating slightly!";
+      }
+    } else {
+      const nextTarget = level2Targets.find((t) => !t.active);
+      if (nextTarget) {
+        hintMessage = `HINT: Stand inside the ${nextTarget.id} planisphere target and watch the moving canal hazards.`;
+      } else {
+        hintMessage = "HINT: Both targets active! Enter the central gateway.";
+      }
+    }
+    hintTimer = 4.5;
+    updateHUD();
+  }
+
   function startGame(level = currentLevel) {
     currentLevel = level;
     playerHealth = 3;
+    hintsLeft = 10;
+    hintMessage = "";
+    hintTimer = 0;
     score = level === 1 ? 0 : score;
     elapsed = 0;
     orbs = [];
@@ -509,8 +567,14 @@
     if (phaseTimerEl) {
       phaseTimerEl.textContent = `${phaseState.timer.toFixed(1)}s`;
     }
+    if (hudHintBtn) {
+      hudHintBtn.textContent = `Hint (${hintsLeft})`;
+      hudHintBtn.disabled = hintsLeft <= 0;
+    }
     if (guideTextEl) {
-      if (currentLevel === 2) {
+      if (hintTimer > 0 && hintMessage) {
+        guideTextEl.innerHTML = `<strong>${hintMessage}</strong>`;
+      } else if (currentLevel === 2) {
         const count = level2Targets.filter((t) => t.active).length;
         if (count === 2) {
           guideTextEl.innerHTML = "<strong>PORTAL OPEN</strong> — Both planisphere targets activated! Enter the central gateway.";
@@ -1511,6 +1575,9 @@
     }
     if (invulnTimer > 0) {
       invulnTimer = Math.max(0, invulnTimer - dt);
+    }
+    if (hintTimer > 0) {
+      hintTimer = Math.max(0, hintTimer - dt);
     }
 
     updateHUD();
