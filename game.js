@@ -5,6 +5,8 @@
   const scoreEl = document.getElementById("scoreValue");
   const bestEl = document.getElementById("bestValue");
   const segmentEl = document.getElementById("segmentValue");
+  const phaseEl = document.getElementById("phaseValue");
+  const phaseTimerEl = document.getElementById("phaseTimerValue");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
@@ -37,6 +39,8 @@
   // Color phase system for the three curved barriers (red, amber, cyan)
   const phaseState = {
     index: 0,
+    duration: 6.0, // Manageable Level 1 duration (seconds per phase)
+    timer: 6.0,
     phases: [
       { id: "red", label: "RED", color: "#ff4f6d", glow: "rgba(255, 79, 109, 0.75)" },
       { id: "amber", label: "AMBER", color: "#ffb833", glow: "rgba(255, 184, 51, 0.75)" },
@@ -352,6 +356,14 @@
     scoreEl.textContent = score;
     bestEl.textContent = bestScore;
     segmentEl.textContent = player.segments.length;
+    const p = phaseState.phases[phaseState.index];
+    if (phaseEl) {
+      phaseEl.textContent = p.label;
+      phaseEl.style.color = p.color;
+    }
+    if (phaseTimerEl) {
+      phaseTimerEl.textContent = `${phaseState.timer.toFixed(1)}s`;
+    }
   }
 
   function spawnOrb() {
@@ -1189,6 +1201,14 @@
     if (gameState !== "playing") return;
 
     elapsed += dt;
+
+    // Automatic Red -> Amber -> Cyan barrier phase cycling
+    phaseState.timer -= dt;
+    if (phaseState.timer <= 0) {
+      phaseState.index = (phaseState.index + 1) % phaseState.phases.length;
+      phaseState.timer = phaseState.duration;
+    }
+    updateHUD();
 
     // Player movement via WASD and Arrow keys
     let ix = 0;
