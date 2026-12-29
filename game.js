@@ -265,10 +265,10 @@
   let elapsed = 0;
   let lastTime = performance.now();
 
-  // Level 2: Two separate planisphere targets that must both be activated
+  // Level 2: Two separate planisphere targets with distinct star wheel arrangements
   const level2Targets = [
-    { id: "WEST", xRatio: 0.24, yRatio: 0.68, r: 46, progress: 0, active: false },
-    { id: "EAST", xRatio: 0.76, yRatio: 0.68, r: 46, progress: 0, active: false }
+    { id: "WEST", xRatio: 0.24, yRatio: 0.68, r: 46, stars: 5, angle: 1.6, progress: 0, active: false },
+    { id: "EAST", xRatio: 0.76, yRatio: 0.68, r: 46, stars: 8, angle: -2.1, progress: 0, active: false }
   ];
 
   const player = {
@@ -832,14 +832,38 @@
       ctx.arc(0, 0, t.r, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Inner rotating mini-wheel
+      // Inner rotating mini-wheel with distinct star arrangement per target
       ctx.save();
-      ctx.rotate(time * (t.active ? 2.2 : 0.7));
+      ctx.rotate(t.active ? 0 : t.angle * (1 - t.progress));
       ctx.strokeStyle = t.active ? "#2be67b" : "rgba(142, 255, 189, 0.45)";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(0, 0, t.r * 0.62, 0, Math.PI * 1.45);
+      ctx.arc(0, 0, t.r * 0.62, 0, Math.PI * 1.65);
       ctx.stroke();
+
+      // Distinct constellation star nodes & connecting lines
+      ctx.strokeStyle = t.active ? "rgba(142, 255, 189, 0.9)" : `rgba(45, 226, 230, ${0.2 + t.progress * 0.6})`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (let s = 0; s < t.stars; s++) {
+        const a = (s / t.stars) * Math.PI * 2 - Math.PI * 0.5;
+        const sr = s % 2 === 0 ? t.r * 0.62 : t.r * 0.36;
+        const sx = Math.cos(a) * sr;
+        const sy = Math.sin(a) * sr;
+        if (s === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      for (let s = 0; s < t.stars; s++) {
+        const a = (s / t.stars) * Math.PI * 2 - Math.PI * 0.5;
+        const sr = s % 2 === 0 ? t.r * 0.62 : t.r * 0.36;
+        ctx.fillStyle = t.active ? "#8effbd" : "#2de2e6";
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * sr, Math.sin(a) * sr, s === 0 ? 3.5 : 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       // Activation progress arc
