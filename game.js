@@ -34,6 +34,25 @@
   const keys = new Set();
   const pointer = { x: width * 0.5, y: height * 0.65, active: false };
 
+  // Color phase system for the three curved barriers (red, amber, cyan)
+  const phaseState = {
+    index: 0,
+    phases: [
+      { id: "red", label: "RED", color: "#ff4f6d", glow: "rgba(255, 79, 109, 0.75)" },
+      { id: "amber", label: "AMBER", color: "#ffb833", glow: "rgba(255, 184, 51, 0.75)" },
+      { id: "cyan", label: "CYAN", color: "#2de2e6", glow: "rgba(45, 226, 230, 0.75)" }
+    ]
+  };
+
+  function getCurvedBarriers() {
+    const c = getPlanisphereCenter();
+    return [
+      { id: "red", cx: c.x, cy: c.y, r: 108, start: Math.PI * 0.92, end: Math.PI * 1.38, thickness: 8 },
+      { id: "amber", cx: c.x, cy: c.y, r: 128, start: Math.PI * 1.58, end: Math.PI * 2.04, thickness: 8 },
+      { id: "cyan", cx: c.x, cy: c.y, r: 148, start: Math.PI * 0.22, end: Math.PI * 0.72, thickness: 8 }
+    ];
+  }
+
   // Central Confluent Canal Planisphere (3 concentric star wheels with rotating masks)
   const planisphere = {
     activeRing: 0,
@@ -121,6 +140,8 @@
     } else if (k === "tab") {
       e.preventDefault();
       planisphere.activeRing = (planisphere.activeRing + 1) % planisphere.rings.length;
+    } else if (k === "c") {
+      phaseState.index = (phaseState.index + 1) % phaseState.phases.length;
     } else if (k === "q" || k === "e") {
       const dir = k === "q" ? -1 : 1;
       const ring = planisphere.rings[planisphere.activeRing];
@@ -636,6 +657,45 @@
     mistGrad.addColorStop(1, "rgba(4, 16, 28, 0)");
     ctx.fillStyle = mistGrad;
     ctx.fillRect(0, horizonY - 22, width, 60);
+  }
+
+  function drawCurvedBarriers(time) {
+    const activePhase = phaseState.phases[phaseState.index];
+    const barriers = getCurvedBarriers();
+
+    for (const b of barriers) {
+      const pInfo = phaseState.phases.find((p) => p.id === b.id);
+      const isActive = b.id === activePhase.id;
+      const pulse = 0.8 + Math.sin(time * 5) * 0.2;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.cx, b.cy, b.r, b.start, b.end);
+      ctx.lineCap = "round";
+      if (isActive) {
+        ctx.strokeStyle = pInfo.color;
+        ctx.lineWidth = b.thickness;
+        ctx.shadowColor = pInfo.glow;
+        ctx.shadowBlur = 16 * pulse;
+      } else {
+        ctx.setLineDash([7, 7]);
+        ctx.strokeStyle = pInfo.glow.replace("0.75", "0.28");
+        ctx.lineWidth = 3;
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Minimal phase indicator badge on bottom-left
+    ctx.save();
+    ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = "rgba(223, 247, 235, 0.82)";
+    ctx.fillText("PHASE [C]:", 26, height - 28);
+    ctx.fillStyle = activePhase.color;
+    ctx.shadowColor = activePhase.glow;
+    ctx.shadowBlur = 10;
+    ctx.fillText(activePhase.label, 98, height - 28);
+    ctx.restore();
   }
 
   function drawSkyPortal(time) {
@@ -1175,6 +1235,26 @@
       }
     }
 
+    // Collision against the active color phase's curved barrier
+    const activePhaseId = phaseState.phases[phaseState.index].id;
+    for (const b of getCurvedBarriers()) {
+      if (b.id !== activePhaseId) continue;
+      const dx = player.x - b.cx;
+      const dy = player.y - b.cy;
+      const dist = Math.hypot(dx, dy);
+      let ang = Math.atan2(dy, dx);
+      if (ang < 0) ang += Math.PI * 2;
+      const inArc =
+        (ang >= b.start && ang <= b.end) ||
+        (b.end > Math.PI * 2 && ang + Math.PI * 2 >= b.start && ang + Math.PI * 2 <= b.end);
+      const minGap = b.thickness * 0.5 + player.radius;
+      if (inArc && Math.abs(dist - b.r) < minGap && dist > 0.001) {
+        const pushR = dist < b.r ? b.r - minGap : b.r + minGap;
+        player.x = b.cx + (dx / dist) * pushR;
+        player.y = b.cy + (dy / dist) * pushR;
+      }
+    }
+
     // Update trailing Hydra segments
     if (player.segments.length > 0) {
       player.segments[0].x = player.x;
@@ -1257,6 +1337,7 @@
     drawDarkDeltaAqueduct(time);
     drawSkyPortal(time);
     drawPlanisphere(time);
+    drawCurvedBarriers(time);
     drawObstacles(time);
     drawOrbs(time);
     drawShards();
