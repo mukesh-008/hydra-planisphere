@@ -36,6 +36,51 @@
   const keys = new Set();
   const pointer = { x: width * 0.5, y: height * 0.65, active: false };
 
+  // Sited floodgate locks throughout the aqueduct (temporarily block side paths)
+  const floodgateLocks = [
+    { id: "west", xRatio: 0.24, yRatio: 0.64, w: 68, h: 18, cycle: 7.0, timer: 0.0, closed: true },
+    { id: "east", xRatio: 0.70, yRatio: 0.64, w: 68, h: 18, cycle: 7.0, timer: 3.5, closed: false }
+  ];
+
+  let stunTimer = 0;
+
+  function drawFloodgateLocks(time) {
+    for (const fg of floodgateLocks) {
+      const x = width * fg.xRatio;
+      const y = height * fg.yRatio;
+      ctx.save();
+      if (fg.closed) {
+        const pulse = 0.7 + Math.sin(time * 6) * 0.3;
+        ctx.fillStyle = "rgba(42, 8, 16, 0.9)";
+        ctx.fillRect(x, y, fg.w, fg.h);
+        ctx.strokeStyle = `rgba(255, 79, 109, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = "rgba(255, 79, 109, 0.65)";
+        ctx.shadowBlur = 10;
+        ctx.strokeRect(x, y, fg.w, fg.h);
+
+        // Lock bars
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#3a1e2c";
+        ctx.lineWidth = 2;
+        for (let i = 1; i < 4; i++) {
+          const bx = x + (fg.w / 4) * i;
+          ctx.beginPath();
+          ctx.moveTo(bx, y);
+          ctx.lineTo(bx, y + fg.h);
+          ctx.stroke();
+        }
+      } else {
+        // Open path outline
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = "rgba(43, 230, 123, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y, fg.w, fg.h);
+      }
+      ctx.restore();
+    }
+  }
+
   // Color phase system for the three curved barriers (red, amber, cyan)
   const phaseState = {
     index: 0,
@@ -1208,6 +1253,20 @@
       phaseState.index = (phaseState.index + 1) % phaseState.phases.length;
       phaseState.timer = phaseState.duration;
     }
+
+    // Cycle sited floodgate locks (open / closed)
+    for (const fg of floodgateLocks) {
+      fg.timer += dt;
+      if (fg.timer >= fg.cycle * 0.5) {
+        fg.timer = 0;
+        fg.closed = !fg.closed;
+      }
+    }
+
+    if (stunTimer > 0) {
+      stunTimer = Math.max(0, stunTimer - dt);
+    }
+
     updateHUD();
 
     // Player movement via WASD and Arrow keys
@@ -1219,7 +1278,7 @@
     if (keys.has("arrowdown") || keys.has("s")) iy += 1;
 
     player.moving = ix !== 0 || iy !== 0;
-    if (player.moving) {
+    if (player.moving && stunTimer <= 0) {
       const len = Math.hypot(ix, iy);
       player.vx = (ix / len) * player.speed;
       player.vy = (iy / len) * player.speed;
@@ -1251,7 +1310,21 @@
       if (res.hit) {
         player.x = res.x;
         player.y = res.y;
-        burst(player.x, player.y, "#ff4f6d", 8);
+        stunTimer = 0.28;
+        burst(player.x, player.y, "#ff4f6d", 10);
+      }
+    }
+
+    // Collision against closed sited floodgate locks (short stun + knockback penalty)
+    for (const fg of floodgateLocks) {
+      if (!fg.closed) continue;
+      const rect = { x: width * fg.xRatio, y: height * fg.yRatio, w: fg.w, h: fg.h };
+      const res = resolveCircleRect(player.x, player.y, player.radius, rect);
+      if (res.hit) {
+        player.x = res.x;
+        player.y = res.y;
+        stunTimer = 0.35;
+        burst(player.x, player.y, "#ff4f6d", 12);
       }
     }
 
@@ -1358,6 +1431,7 @@
     drawSkyPortal(time);
     drawPlanisphere(time);
     drawCurvedBarriers(time);
+    drawFloodgateLocks(time);
     drawObstacles(time);
     drawOrbs(time);
     drawShards();
