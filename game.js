@@ -38,6 +38,7 @@
   const planisphere = {
     activeRing: 0,
     aligned: false,
+    portalProgress: 0,
     draggingRing: -1,
     dragStartAngle: 0,
     lastSpinDir: 0,
@@ -48,6 +49,40 @@
       { radius: 78, angle: Math.PI * 0.85, targetAngle: Math.PI * 0.85, stars: 9, maskArc: Math.PI * 0.85, lockedFlash: 0 }
     ]
   };
+
+  function playPortalSound() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ac = new AudioCtx();
+      const now = ac.currentTime;
+
+      // Deep resonant hum rising in pitch
+      const osc1 = ac.createOscillator();
+      const osc2 = ac.createOscillator();
+      const gain = ac.createGain();
+      osc1.type = "sine";
+      osc2.type = "triangle";
+      osc1.frequency.setValueAtTime(110, now);
+      osc1.frequency.exponentialRampToValueAtTime(440, now + 1.4);
+      osc2.frequency.setValueAtTime(165, now);
+      osc2.frequency.exponentialRampToValueAtTime(660, now + 1.4);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 2.2);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ac.destination);
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 2.25);
+      osc2.stop(now + 2.25);
+    } catch {
+      // Ignore audio errors if blocked by browser autoplay policy
+    }
+  }
 
   function getPlanisphereCenter() {
     return { x: width * 0.5, y: height * 0.69 };
@@ -65,7 +100,9 @@
     if (allAligned && !planisphere.aligned) {
       planisphere.aligned = true;
       const c = getPlanisphereCenter();
-      burst(c.x, c.y, "#2be67b", 28);
+      burst(c.x, c.y, "#2be67b", 32);
+      burst(width * 0.5, height * 0.18, "#8effbd", 36);
+      playPortalSound();
     }
   }
 
@@ -601,6 +638,62 @@
     ctx.fillRect(0, horizonY - 22, width, 60);
   }
 
+  function drawSkyPortal(time) {
+    if (planisphere.portalProgress <= 0.01) return;
+    const p = planisphere.portalProgress;
+    const px = width * 0.5;
+    const py = height * 0.18;
+    const pr = Math.min(width, height) * 0.13 * p;
+    const c = getPlanisphereCenter();
+
+    ctx.save();
+    // Rising light beam connecting planisphere to sky portal
+    const beamGrad = ctx.createLinearGradient(0, c.y, 0, py);
+    beamGrad.addColorStop(0, `rgba(43, 230, 123, ${0.28 * p})`);
+    beamGrad.addColorStop(0.6, `rgba(142, 255, 189, ${0.14 * p})`);
+    beamGrad.addColorStop(1, `rgba(43, 230, 123, ${0.32 * p})`);
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(c.x - 16 * p, c.y);
+    ctx.lineTo(c.x + 16 * p, c.y);
+    ctx.lineTo(px + pr * 0.72, py);
+    ctx.lineTo(px - pr * 0.72, py);
+    ctx.closePath();
+    ctx.fill();
+
+    // Outer portal halo
+    const halo = ctx.createRadialGradient(px, py, pr * 0.2, px, py, pr * 2.2);
+    halo.addColorStop(0, `rgba(180, 255, 220, ${0.75 * p})`);
+    halo.addColorStop(0.45, `rgba(43, 230, 123, ${0.42 * p})`);
+    halo.addColorStop(1, "rgba(8, 42, 62, 0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(px, py, pr * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Swirling portal rings
+    ctx.translate(px, py);
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.rotate(time * (1.2 + i * 0.5) * (i % 2 === 0 ? 1 : -1));
+      ctx.strokeStyle = i === 0 ? "#8effbd" : "#2be67b";
+      ctx.lineWidth = 3 - i * 0.6;
+      ctx.shadowColor = "#2be67b";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(0, 0, pr * (1 - i * 0.22), 0, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bright inner core
+    ctx.fillStyle = `rgba(220, 255, 240, ${0.88 * p})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, pr * 0.38 * (0.95 + Math.sin(time * 5) * 0.08), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawPlanisphere(time) {
     const c = getPlanisphereCenter();
     const outerR = planisphere.rings[planisphere.rings.length - 1].radius + 14;
@@ -1015,6 +1108,23 @@
     if (planisphere.spinFlash > 0) {
       planisphere.spinFlash = Math.max(0, planisphere.spinFlash - dt);
     }
+    if (planisphere.aligned) {
+      planisphere.portalProgress = Math.min(1, planisphere.portalProgress + dt * 0.85);
+      if (Math.random() < 0.35) {
+        const px = width * 0.5 + (Math.random() - 0.5) * 140;
+        const py = height * 0.18 + (Math.random() - 0.5) * 60;
+        particles.push({
+          x: px,
+          y: py + 80,
+          vx: (width * 0.5 - px) * 0.6,
+          vy: -40 - Math.random() * 80,
+          life: 0.7 + Math.random() * 0.4,
+          maxLife: 1.1,
+          size: 2 + Math.random() * 2.5,
+          color: Math.random() < 0.5 ? "#8effbd" : "#2be67b"
+        });
+      }
+    }
 
     if (gameState !== "playing") return;
 
@@ -1145,6 +1255,7 @@
 
     update(dt);
     drawDarkDeltaAqueduct(time);
+    drawSkyPortal(time);
     drawPlanisphere(time);
     drawObstacles(time);
     drawOrbs(time);
