@@ -259,10 +259,17 @@
 
   startBtn.addEventListener("click", startGame);
 
-  let gameState = "menu"; // menu | playing | gameover
+  let gameState = "menu"; // menu | playing | gameover | complete
+  let currentLevel = 1;
   let score = 0;
   let elapsed = 0;
   let lastTime = performance.now();
+
+  // Level 2: Two separate planisphere targets that must both be activated
+  const level2Targets = [
+    { id: "WEST", xRatio: 0.24, yRatio: 0.68, r: 46, progress: 0, active: false },
+    { id: "EAST", xRatio: 0.76, yRatio: 0.68, r: 46, progress: 0, active: false }
+  ];
 
   const player = {
     x: width * 0.5,
@@ -371,14 +378,28 @@
     }
   }
 
-  function startGame() {
-    score = 0;
+  function startGame(level = currentLevel) {
+    currentLevel = level;
+    score = level === 1 ? 0 : score;
     elapsed = 0;
     orbs = [];
     shards = [];
     particles = [];
     orbTimer = 0.25;
     shardTimer = 0.8;
+    stunTimer = 0;
+    phaseState.index = 0;
+    phaseState.duration = level === 1 ? 6.0 : 4.8;
+    phaseState.timer = phaseState.duration;
+    planisphere.aligned = false;
+    planisphere.portalProgress = 0;
+    planisphere.rings[0].targetAngle = Math.PI * 0.4;
+    planisphere.rings[1].targetAngle = -Math.PI * 0.65;
+    planisphere.rings[2].targetAngle = Math.PI * 0.85;
+    for (const t of level2Targets) {
+      t.progress = 0;
+      t.active = false;
+    }
     resetPlayer();
     updateHUD();
     gameState = "playing";
@@ -387,16 +408,24 @@
 
   function completeLevel() {
     gameState = "complete";
-    score += 100;
+    score += currentLevel === 1 ? 100 : 200;
     if (score > bestScore) {
       bestScore = score;
       localStorage.setItem(STORAGE_KEY, String(bestScore));
     }
     updateHUD();
     burst(player.x, player.y, "#8effbd", 36);
-    overlayTitle.textContent = "LEVEL 1 COMPLETE";
-    overlayDesc.textContent = `Hydra constellation revealed and the sky portal activated! Final score: ${score}.`;
-    startBtn.textContent = "Play Again";
+    if (currentLevel === 1) {
+      overlayTitle.textContent = "LEVEL 1 COMPLETE";
+      overlayDesc.textContent = `Hydra constellation revealed! Ready for the larger interconnected aqueduct in Level 2. Score: ${score}.`;
+      startBtn.textContent = "Start Level 2";
+      currentLevel = 2;
+    } else {
+      overlayTitle.textContent = "LEVEL 2 COMPLETE";
+      overlayDesc.textContent = `Both planisphere targets activated and the sky portal stabilized! Final score: ${score}.`;
+      startBtn.textContent = "Play Again";
+      currentLevel = 1;
+    }
     overlay.classList.remove("hidden");
   }
 
@@ -426,7 +455,14 @@
       phaseTimerEl.textContent = `${phaseState.timer.toFixed(1)}s`;
     }
     if (guideTextEl) {
-      if (planisphere.aligned) {
+      if (currentLevel === 2) {
+        const count = level2Targets.filter((t) => t.active).length;
+        if (count === 2) {
+          guideTextEl.innerHTML = "<strong>PORTAL OPEN</strong> — Both planisphere targets activated! Enter the central gateway.";
+        } else {
+          guideTextEl.innerHTML = `LEVEL 2 — Stand inside the <strong>WEST & EAST planisphere targets</strong> to activate them (${count}/2)`;
+        }
+      } else if (planisphere.aligned) {
         guideTextEl.innerHTML = "<strong>PORTAL OPEN</strong> — Hydra constellation revealed! The central floodgate is unlocked.";
       } else {
         const ringNum = planisphere.activeRing + 1;
@@ -777,6 +813,52 @@
     ctx.shadowBlur = 10;
     ctx.fillText(activePhase.label, 98, height - 28);
     ctx.restore();
+  }
+
+  function drawLevel2Targets(time) {
+    if (currentLevel !== 2) return;
+    for (const t of level2Targets) {
+      const tx = width * t.xRatio;
+      const ty = height * t.yRatio;
+      ctx.save();
+      ctx.translate(tx, ty);
+
+      // Outer base ring
+      ctx.strokeStyle = t.active ? "#8effbd" : "rgba(45, 226, 230, 0.55)";
+      ctx.lineWidth = t.active ? 3.5 : 2.2;
+      ctx.shadowColor = t.active ? "rgba(43, 230, 123, 0.85)" : "rgba(45, 226, 230, 0.45)";
+      ctx.shadowBlur = t.active ? 16 : 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, t.r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Inner rotating mini-wheel
+      ctx.save();
+      ctx.rotate(time * (t.active ? 2.2 : 0.7));
+      ctx.strokeStyle = t.active ? "#2be67b" : "rgba(142, 255, 189, 0.45)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, t.r * 0.62, 0, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.restore();
+
+      // Activation progress arc
+      if (!t.active && t.progress > 0) {
+        ctx.strokeStyle = "#8effbd";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, t.r + 7, -Math.PI * 0.5, -Math.PI * 0.5 + t.progress * Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Label
+      ctx.shadowBlur = 0;
+      ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = t.active ? "#8effbd" : "#dff7eb";
+      ctx.fillText(t.active ? `${t.id} ACTIVE` : `${t.id} PLANISPHERE`, 0, t.r + 18);
+      ctx.restore();
+    }
   }
 
   function drawSkyPortal(time) {
@@ -1372,6 +1454,27 @@
       }
     }
 
+    // Level 2: charge separate West & East planisphere targets by standing inside them
+    if (currentLevel === 2) {
+      for (const t of level2Targets) {
+        if (t.active) continue;
+        const tx = width * t.xRatio;
+        const ty = height * t.yRatio;
+        if (Math.hypot(player.x - tx, player.y - ty) < t.r + player.radius * 0.4) {
+          t.progress = Math.min(1, t.progress + dt * 0.85);
+          if (t.progress >= 1) {
+            t.active = true;
+            burst(tx, ty, "#8effbd", 24);
+          }
+        }
+      }
+      if (!planisphere.aligned && level2Targets.every((t) => t.active)) {
+        planisphere.aligned = true;
+        playPortalSound();
+        burst(width * 0.5, height * 0.18, "#8effbd", 36);
+      }
+    }
+
     // Level completion condition: constellation revealed AND player reaches the active portal entrance
     if (planisphere.aligned) {
       const portalGateX = width * 0.5;
@@ -1464,6 +1567,7 @@
     drawDarkDeltaAqueduct(time);
     drawSkyPortal(time);
     drawPlanisphere(time);
+    drawLevel2Targets(time);
     drawCurvedBarriers(time);
     drawFloodgateLocks(time);
     drawObstacles(time);
