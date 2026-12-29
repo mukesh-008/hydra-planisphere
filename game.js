@@ -389,8 +389,15 @@
     shardTimer = 0.8;
     stunTimer = 0;
     phaseState.index = 0;
-    phaseState.duration = level === 1 ? 6.0 : 4.0;
+    phaseState.duration = level === 1 ? 5.0 : 2.8;
     phaseState.timer = phaseState.duration;
+    for (const fg of floodgateLocks) {
+      fg.cycle = level === 1 ? 7.0 : 4.6;
+      fg.timer = fg.id === "west" ? 0 : fg.cycle * 0.5;
+      fg.closed = fg.id === "west";
+    }
+    waterHazards[0].speed = level === 1 ? 0.14 : 0.20;
+    waterHazards[1].speed = level === 1 ? 0.17 : 0.24;
     planisphere.aligned = false;
     planisphere.portalProgress = 0;
     planisphere.rings[0].targetAngle = Math.PI * 0.4;
