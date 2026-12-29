@@ -34,12 +34,59 @@
   const keys = new Set();
   const pointer = { x: width * 0.5, y: height * 0.65, active: false };
 
+  // Central Confluent Canal Planisphere (3 concentric star wheels)
+  const planisphere = {
+    activeRing: 0,
+    aligned: false,
+    draggingRing: -1,
+    dragStartAngle: 0,
+    rings: [
+      { radius: 34, angle: Math.PI * 0.4, stars: 5, speed: 1.8 },
+      { radius: 56, angle: -Math.PI * 0.65, stars: 7, speed: 1.5 },
+      { radius: 78, angle: Math.PI * 0.85, stars: 9, speed: 1.2 }
+    ]
+  };
+
+  function getPlanisphereCenter() {
+    return { x: width * 0.5, y: height * 0.69 };
+  }
+
+  function normalizeAngle(a) {
+    let res = a % (Math.PI * 2);
+    if (res > Math.PI) res -= Math.PI * 2;
+    if (res < -Math.PI) res += Math.PI * 2;
+    return res;
+  }
+
+  function checkPlanisphereAlignment() {
+    const allAligned = planisphere.rings.every((r) => Math.abs(normalizeAngle(r.angle)) < 0.22);
+    if (allAligned && !planisphere.aligned) {
+      planisphere.aligned = true;
+      const c = getPlanisphereCenter();
+      burst(c.x, c.y, "#2be67b", 28);
+    }
+  }
+
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     keys.add(k);
     if ((k === " " || k === "enter") && gameState !== "playing") {
       e.preventDefault();
       startGame();
+      return;
+    }
+
+    // Keyboard controls for the central planisphere star wheels
+    if (k === "1" || k === "2" || k === "3") {
+      planisphere.activeRing = Number(k) - 1;
+    } else if (k === "tab") {
+      e.preventDefault();
+      planisphere.activeRing = (planisphere.activeRing + 1) % planisphere.rings.length;
+    } else if (k === "q" || k === "e") {
+      const dir = k === "q" ? -1 : 1;
+      const ring = planisphere.rings[planisphere.activeRing];
+      ring.angle += dir * 0.26;
+      checkPlanisphereAlignment();
     }
   });
 
@@ -47,11 +94,47 @@
     keys.delete(e.key.toLowerCase());
   });
 
+  canvas.addEventListener("pointerdown", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const c = getPlanisphereCenter();
+    const dist = Math.hypot(mx - c.x, my - c.y);
+
+    // Find which star wheel ring was clicked
+    let bestRing = -1;
+    let bestDiff = 16;
+    planisphere.rings.forEach((ring, idx) => {
+      const diff = Math.abs(dist - ring.radius);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestRing = idx;
+      }
+    });
+
+    if (bestRing !== -1) {
+      planisphere.activeRing = bestRing;
+      planisphere.draggingRing = bestRing;
+      planisphere.dragStartAngle = Math.atan2(my - c.y, mx - c.x) - planisphere.rings[bestRing].angle;
+    }
+  });
+
   canvas.addEventListener("pointermove", (e) => {
     const rect = canvas.getBoundingClientRect();
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
     pointer.active = true;
+
+    if (planisphere.draggingRing !== -1) {
+      const c = getPlanisphereCenter();
+      const ang = Math.atan2(pointer.y - c.y, pointer.x - c.x);
+      planisphere.rings[planisphere.draggingRing].angle = ang - planisphere.dragStartAngle;
+      checkPlanisphereAlignment();
+    }
+  });
+
+  window.addEventListener("pointerup", () => {
+    planisphere.draggingRing = -1;
   });
 
   canvas.addEventListener("pointerleave", () => {
@@ -98,7 +181,7 @@
       y: height * 0.46,
       w: width * 0.18,
       h: 24,
-      locked: true
+      locked: !planisphere.aligned
     };
 
     const hazards = [
@@ -510,6 +593,93 @@
     ctx.fillRect(0, horizonY - 22, width, 60);
   }
 
+  function drawPlanisphere(time) {
+    const c = getPlanisphereCenter();
+    const outerR = planisphere.rings[planisphere.rings.length - 1].radius + 14;
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    // Confluent canal basin under the planisphere
+    const basinGrad = ctx.createRadialGradient(0, 0, 12, 0, 0, outerR);
+    basinGrad.addColorStop(0, planisphere.aligned ? "rgba(43, 230, 123, 0.25)" : "rgba(10, 62, 86, 0.42)");
+    basinGrad.addColorStop(1, "rgba(2, 8, 16, 0.72)");
+    ctx.fillStyle = basinGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Top meridian alignment marker
+    ctx.fillStyle = planisphere.aligned ? "#8effbd" : "#2be67b";
+    ctx.beginPath();
+    ctx.moveTo(0, -outerR - 6);
+    ctx.lineTo(-6, -outerR + 6);
+    ctx.lineTo(6, -outerR + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Draw each concentric circular star wheel
+    planisphere.rings.forEach((ring, idx) => {
+      const isActive = idx === planisphere.activeRing;
+      const isAligned = Math.abs(normalizeAngle(ring.angle)) < 0.22;
+
+      ctx.save();
+      ctx.rotate(ring.angle);
+
+      // Ring track
+      ctx.strokeStyle = isAligned
+        ? "#8effbd"
+        : isActive
+          ? "rgba(43, 230, 123, 0.9)"
+          : "rgba(38, 130, 168, 0.55)";
+      ctx.lineWidth = isActive ? 3.2 : 2;
+      ctx.shadowColor = isActive || isAligned ? "rgba(43, 230, 123, 0.6)" : "transparent";
+      ctx.shadowBlur = isActive || isAligned ? 10 : 0;
+      ctx.beginPath();
+      ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // North notch pointing toward meridian
+      ctx.fillStyle = isAligned ? "#8effbd" : "#2be67b";
+      ctx.beginPath();
+      ctx.arc(0, -ring.radius, isActive ? 5.5 : 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Star nodes evenly placed around the wheel
+      ctx.shadowBlur = 0;
+      for (let s = 1; s < ring.stars; s++) {
+        const a = (s / ring.stars) * Math.PI * 2 - Math.PI / 2;
+        const sx = Math.cos(a) * ring.radius;
+        const sy = Math.sin(a) * ring.radius;
+        ctx.fillStyle = isActive ? "rgba(142, 255, 189, 0.85)" : "rgba(90, 195, 220, 0.6)";
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    });
+
+    // Center conduit core
+    const pulse = 0.7 + Math.sin(time * 3) * 0.25;
+    ctx.fillStyle = planisphere.aligned ? "#8effbd" : `rgba(43, 230, 123, ${0.55 * pulse})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle control hint below the planisphere
+    ctx.font = "11px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = planisphere.aligned ? "#8effbd" : "rgba(165, 225, 200, 0.72)";
+    ctx.fillText(
+      planisphere.aligned ? "PLANISPHERE ALIGNED — GATE UNLOCKED" : "Drag ring or [1-3 / Tab] select • [Q / E] rotate",
+      0,
+      outerR + 18
+    );
+
+    ctx.restore();
+  }
+
   function drawObstacles(time) {
     const { walls, lockedGate, hazards } = getWorldObstacles();
 
@@ -865,6 +1035,7 @@
 
     update(dt);
     drawDarkDeltaAqueduct(time);
+    drawPlanisphere(time);
     drawObstacles(time);
     drawOrbs(time);
     drawShards();
