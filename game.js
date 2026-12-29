@@ -389,7 +389,7 @@
     shardTimer = 0.8;
     stunTimer = 0;
     phaseState.index = 0;
-    phaseState.duration = level === 1 ? 6.0 : 4.8;
+    phaseState.duration = level === 1 ? 6.0 : 4.0;
     phaseState.timer = phaseState.duration;
     planisphere.aligned = false;
     planisphere.portalProgress = 0;
@@ -813,6 +813,64 @@
     ctx.shadowBlur = 10;
     ctx.fillText(activePhase.label, 98, height - 28);
     ctx.restore();
+  }
+
+  // Moving water hazards for Level 2 (patrolling horizontal canals)
+  const waterHazards = [
+    { yRatio: 0.54, x: 0.25, dir: 1, speed: 0.14, r: 12 },
+    { yRatio: 0.82, x: 0.75, dir: -1, speed: 0.17, r: 12 }
+  ];
+
+  let distortionTimer = 0;
+
+  function drawAtmosphereEffects(time) {
+    if (currentLevel !== 2) return;
+
+    // Moving water hazards in the interconnected canals
+    for (const wh of waterHazards) {
+      const wx = width * wh.x;
+      const wy = height * wh.yRatio;
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 79, 109, 0.25)";
+      ctx.beginPath();
+      ctx.arc(wx, wy, wh.r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff4f6d";
+      ctx.strokeStyle = "#ffc2cc";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(wx, wy, wh.r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Flickering environment darkness vignette (fair & readable around center)
+    const flicker = 0.08 * Math.sin(time * 13) * Math.sin(time * 3.7);
+    const darkness = ctx.createRadialGradient(
+      player.x,
+      player.y,
+      Math.min(width, height) * 0.18,
+      player.x,
+      player.y,
+      Math.max(width, height) * 0.72
+    );
+    darkness.addColorStop(0, "rgba(2, 6, 12, 0)");
+    darkness.addColorStop(1, `rgba(1, 3, 7, ${Math.min(0.68, Math.max(0.46, 0.56 + flicker))})`);
+    ctx.fillStyle = darkness;
+    ctx.fillRect(0, 0, width, height);
+
+    // Occasional brief horizontal scanline distortion
+    if (distortionTimer > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(43, 230, 123, ${0.06 * (distortionTimer / 0.28)})`;
+      for (let y = 0; y < height; y += 14) {
+        if (Math.random() < 0.35) {
+          ctx.fillRect((Math.random() - 0.5) * 24, y, width, 2);
+        }
+      }
+      ctx.restore();
+    }
   }
 
   function drawLevel2Targets(time) {
@@ -1478,6 +1536,37 @@
       }
     }
 
+    // Level 2: moving water hazards & occasional brief distortion
+    if (currentLevel === 2) {
+      if (distortionTimer > 0) {
+        distortionTimer = Math.max(0, distortionTimer - dt);
+      } else if (Math.random() < dt * 0.15) {
+        distortionTimer = 0.28;
+      }
+
+      for (const wh of waterHazards) {
+        wh.x += wh.dir * wh.speed * dt;
+        if (wh.x < 0.08) {
+          wh.x = 0.08;
+          wh.dir = 1;
+        } else if (wh.x > 0.92) {
+          wh.x = 0.92;
+          wh.dir = -1;
+        }
+        const wx = width * wh.x;
+        const wy = height * wh.yRatio;
+        if (Math.hypot(player.x - wx, player.y - wy) < player.radius + wh.r * 0.85) {
+          const dx = player.x - wx || 1;
+          const dy = player.y - wy || 1;
+          const len = Math.hypot(dx, dy);
+          player.x += (dx / len) * 18;
+          player.y += (dy / len) * 18;
+          stunTimer = 0.3;
+          burst(player.x, player.y, "#ff4f6d", 10);
+        }
+      }
+    }
+
     // Level 2: charge separate West & East planisphere targets by standing inside them
     if (currentLevel === 2) {
       for (const t of level2Targets) {
@@ -1598,6 +1687,7 @@
     drawOrbs(time);
     drawShards();
     drawPlayer(time);
+    drawAtmosphereEffects(time);
     drawParticles();
 
     requestAnimationFrame(loop);
