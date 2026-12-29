@@ -34,16 +34,18 @@
   const keys = new Set();
   const pointer = { x: width * 0.5, y: height * 0.65, active: false };
 
-  // Central Confluent Canal Planisphere (3 concentric star wheels)
+  // Central Confluent Canal Planisphere (3 concentric star wheels with rotating masks)
   const planisphere = {
     activeRing: 0,
     aligned: false,
     draggingRing: -1,
     dragStartAngle: 0,
+    lastSpinDir: 0,
+    spinFlash: 0,
     rings: [
-      { radius: 34, angle: Math.PI * 0.4, stars: 5, speed: 1.8 },
-      { radius: 56, angle: -Math.PI * 0.65, stars: 7, speed: 1.5 },
-      { radius: 78, angle: Math.PI * 0.85, stars: 9, speed: 1.2 }
+      { radius: 34, angle: Math.PI * 0.4, targetAngle: Math.PI * 0.4, stars: 5, maskArc: Math.PI * 1.15, lockedFlash: 0 },
+      { radius: 56, angle: -Math.PI * 0.65, targetAngle: -Math.PI * 0.65, stars: 7, maskArc: Math.PI * 0.95, lockedFlash: 0 },
+      { radius: 78, angle: Math.PI * 0.85, targetAngle: Math.PI * 0.85, stars: 9, maskArc: Math.PI * 0.85, lockedFlash: 0 }
     ]
   };
 
@@ -59,7 +61,7 @@
   }
 
   function checkPlanisphereAlignment() {
-    const allAligned = planisphere.rings.every((r) => Math.abs(normalizeAngle(r.angle)) < 0.22);
+    const allAligned = planisphere.rings.every((r) => Math.abs(normalizeAngle(r.targetAngle)) < 0.22);
     if (allAligned && !planisphere.aligned) {
       planisphere.aligned = true;
       const c = getPlanisphereCenter();
@@ -85,7 +87,9 @@
     } else if (k === "q" || k === "e") {
       const dir = k === "q" ? -1 : 1;
       const ring = planisphere.rings[planisphere.activeRing];
-      ring.angle += dir * 0.26;
+      ring.targetAngle += dir * 0.34;
+      planisphere.lastSpinDir = dir;
+      planisphere.spinFlash = 0.45;
       checkPlanisphereAlignment();
     }
   });
@@ -128,7 +132,11 @@
     if (planisphere.draggingRing !== -1) {
       const c = getPlanisphereCenter();
       const ang = Math.atan2(pointer.y - c.y, pointer.x - c.x);
-      planisphere.rings[planisphere.draggingRing].angle = ang - planisphere.dragStartAngle;
+      const ring = planisphere.rings[planisphere.draggingRing];
+      const nextTarget = ang - planisphere.dragStartAngle;
+      planisphere.lastSpinDir = nextTarget >= ring.targetAngle ? 1 : -1;
+      planisphere.spinFlash = 0.35;
+      ring.targetAngle = nextTarget;
       checkPlanisphereAlignment();
     }
   });
@@ -633,11 +641,48 @@
           ? "rgba(43, 230, 123, 0.9)"
           : "rgba(38, 130, 168, 0.55)";
       ctx.lineWidth = isActive ? 3.2 : 2;
-      ctx.shadowColor = isActive || isAligned ? "rgba(43, 230, 123, 0.6)" : "transparent";
-      ctx.shadowBlur = isActive || isAligned ? 10 : 0;
+      ctx.shadowColor = isActive || isAligned ? "rgba(43, 230, 123, 0.65)" : "transparent";
+      ctx.shadowBlur = isActive || isAligned ? 12 : 0;
       ctx.beginPath();
       ctx.arc(0, 0, ring.radius, 0, Math.PI * 2);
       ctx.stroke();
+
+      // Rotating star wheel mask (clipped aperture window revealing glowing band)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, ring.radius + 7, -Math.PI * 0.5 - ring.maskArc * 0.5, -Math.PI * 0.5 + ring.maskArc * 0.5);
+      ctx.arc(0, 0, ring.radius - 7, -Math.PI * 0.5 + ring.maskArc * 0.5, -Math.PI * 0.5 - ring.maskArc * 0.5, true);
+      ctx.closePath();
+      ctx.clip();
+
+      ctx.fillStyle = isAligned
+        ? "rgba(142, 255, 189, 0.22)"
+        : isActive
+          ? "rgba(43, 230, 123, 0.16)"
+          : "rgba(24, 96, 132, 0.16)";
+      ctx.fillRect(-ring.radius - 10, -ring.radius - 10, (ring.radius + 10) * 2, (ring.radius + 10) * 2);
+
+      // Tick marks revealed inside the rotating mask window
+      ctx.strokeStyle = isActive ? "rgba(142, 255, 189, 0.7)" : "rgba(75, 185, 210, 0.45)";
+      ctx.lineWidth = 1.2;
+      for (let t = 0; t < 16; t++) {
+        const ta = (t / 16) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ta) * (ring.radius - 5), Math.sin(ta) * (ring.radius - 5));
+        ctx.lineTo(Math.cos(ta) * (ring.radius + 5), Math.sin(ta) * (ring.radius + 5));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Directional spin feedback arc on active wheel
+      if (isActive && planisphere.spinFlash > 0) {
+        const dir = planisphere.lastSpinDir;
+        ctx.strokeStyle = `rgba(142, 255, 189, ${Math.min(1, planisphere.spinFlash * 2)})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, ring.radius + 10, -Math.PI * 0.5, -Math.PI * 0.5 + dir * 0.85, dir < 0);
+        ctx.stroke();
+      }
 
       // North notch pointing toward meridian
       ctx.fillStyle = isAligned ? "#8effbd" : "#2be67b";
@@ -904,6 +949,15 @@
         r.x = -r.w - 10;
         r.y = height * 0.42 + Math.random() * height * 0.58;
       }
+    }
+
+    // Smooth rotation easing for each star wheel mask
+    const ease = Math.min(1, dt * 10);
+    for (const ring of planisphere.rings) {
+      ring.angle += (ring.targetAngle - ring.angle) * ease;
+    }
+    if (planisphere.spinFlash > 0) {
+      planisphere.spinFlash = Math.max(0, planisphere.spinFlash - dt);
     }
 
     if (gameState !== "playing") return;
