@@ -198,3 +198,24 @@ kbd {
 .guide-banner strong {
   color: var(--accent-gold);
 }
+
+.hud-btn {
+  pointer-events: auto;
+  align-self: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(43, 230, 123, 0.45);
+  background: rgba(6, 22, 34, 0.8);
+  color: var(--accent-gold);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.hud-btn:hover {
+  background: rgba(21, 143, 101, 0.45);
+  transform: translateY(-1px);
+}

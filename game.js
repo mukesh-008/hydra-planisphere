@@ -16,6 +16,7 @@
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
   const startBtn = document.getElementById("startBtn");
+  const hudRestartBtn = document.getElementById("hudRestartBtn");
 
   const STORAGE_KEY = "hydra_lanisphere_best";
   let bestScore = Number(localStorage.getItem(STORAGE_KEY) || 0);
@@ -195,9 +196,15 @@
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     keys.add(k);
+    if (k === "r") {
+      e.preventDefault();
+      startGame(currentLevel);
+      return;
+    }
+
     if ((k === " " || k === "enter") && gameState !== "playing") {
       e.preventDefault();
-      startGame();
+      startGame(currentLevel);
       return;
     }
 
@@ -274,7 +281,10 @@
     pointer.active = false;
   });
 
-  startBtn.addEventListener("click", startGame);
+  startBtn.addEventListener("click", () => startGame(currentLevel));
+  if (hudRestartBtn) {
+    hudRestartBtn.addEventListener("click", () => startGame(currentLevel));
+  }
 
   let gameState = "menu"; // menu | playing | gameover | complete
   let currentLevel = 1;
