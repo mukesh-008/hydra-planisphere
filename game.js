@@ -5,6 +5,10 @@
   const scoreEl = document.getElementById("scoreValue");
   const bestEl = document.getElementById("bestValue");
   const segmentEl = document.getElementById("segmentValue");
+  const levelEl = document.getElementById("levelValue");
+  const healthEl = document.getElementById("healthValue");
+  const progressEl = document.getElementById("progressValue");
+  const portalEl = document.getElementById("portalValue");
   const phaseEl = document.getElementById("phaseValue");
   const phaseTimerEl = document.getElementById("phaseTimerValue");
   const guideTextEl = document.getElementById("guideText");
@@ -261,6 +265,7 @@
 
   let gameState = "menu"; // menu | playing | gameover | complete
   let currentLevel = 1;
+  let playerHealth = 3;
   let score = 0;
   let elapsed = 0;
   let lastTime = performance.now();
@@ -380,6 +385,7 @@
 
   function startGame(level = currentLevel) {
     currentLevel = level;
+    playerHealth = 3;
     score = level === 1 ? 0 : score;
     elapsed = 0;
     orbs = [];
@@ -450,9 +456,23 @@
   }
 
   function updateHUD() {
-    scoreEl.textContent = score;
-    bestEl.textContent = bestScore;
-    segmentEl.textContent = player.segments.length;
+    if (scoreEl) scoreEl.textContent = score;
+    if (bestEl) bestEl.textContent = bestScore;
+    if (segmentEl) segmentEl.textContent = player.segments.length;
+    if (levelEl) levelEl.textContent = currentLevel;
+    if (healthEl) healthEl.textContent = playerHealth;
+    if (progressEl) {
+      if (currentLevel === 1) {
+        const alignedCount = planisphere.rings.filter((r) => Math.abs(normalizeAngle(r.targetAngle)) < 0.22).length;
+        progressEl.textContent = `${alignedCount}/3`;
+      } else {
+        const activeCount = level2Targets.filter((t) => t.active).length;
+        progressEl.textContent = `${activeCount}/2`;
+      }
+    }
+    if (portalEl) {
+      portalEl.textContent = `${planisphere.aligned ? 1 : 0}/1`;
+    }
     const p = phaseState.phases[phaseState.index];
     if (phaseEl) {
       phaseEl.textContent = p.label;
