@@ -192,7 +192,7 @@
   }
 
   function checkPlanisphereAlignment() {
-    const allAligned = planisphere.rings.every((r) => Math.abs(normalizeAngle(r.targetAngle)) < 0.22);
+    const allAligned = planisphere.rings.every((r) => Math.abs(normalizeAngle(r.targetAngle)) < 0.45);
     if (allAligned && !planisphere.aligned) {
       planisphere.aligned = true;
       const c = getPlanisphereCenter();
@@ -482,7 +482,7 @@
 
   function startGame(level = currentLevel) {
     currentLevel = level;
-    playerHealth = 3;
+    playerHealth = 5;
     hintsLeft = 10;
     hintMessage = "";
     hintTimer = 0;
@@ -495,7 +495,7 @@
     shardTimer = 0.8;
     stunTimer = 0;
     phaseState.index = 0;
-    phaseState.duration = level === 1 ? 5.0 : 2.8;
+    phaseState.duration = level === 1 ? 8.0 : 5.5;
     phaseState.timer = phaseState.duration;
     for (const fg of floodgateLocks) {
       fg.cycle = level === 1 ? 7.0 : 4.6;
@@ -563,7 +563,7 @@
     if (healthEl) healthEl.textContent = playerHealth;
     if (progressEl) {
       if (currentLevel === 1) {
-        const alignedCount = planisphere.rings.filter((r) => Math.abs(normalizeAngle(r.targetAngle)) < 0.22).length;
+        const alignedCount = planisphere.rings.filter((r) => Math.abs(normalizeAngle(r.targetAngle)) < 0.45).length;
         progressEl.textContent = `${alignedCount}/3`;
       } else {
         const activeCount = level2Targets.filter((t) => t.active).length;
@@ -591,15 +591,15 @@
       } else if (currentLevel === 2) {
         const count = level2Targets.filter((t) => t.active).length;
         if (count === 2) {
-          guideTextEl.innerHTML = "<strong>PORTAL OPEN</strong> — Both planisphere targets activated! Enter the central gateway.";
+          guideTextEl.innerHTML = "<strong>DONE!</strong> Walk UP to the glowing green portal to win Level 2!";
         } else {
-          guideTextEl.innerHTML = `LEVEL 2 — Stand inside the <strong>WEST & EAST planisphere targets</strong> to activate them (${count}/2)`;
+          guideTextEl.innerHTML = `<strong>GOAL:</strong> Walk into the <strong>WEST & EAST circles</strong> and stay until they turn green (${count}/2)`;
         }
       } else if (planisphere.aligned) {
-        guideTextEl.innerHTML = "<strong>PORTAL OPEN</strong> — Hydra constellation revealed! The central floodgate is unlocked.";
+        guideTextEl.innerHTML = "<strong>DONE!</strong> Walk UP to the glowing green portal to win Level 1!";
       } else {
         const ringNum = planisphere.activeRing + 1;
-        guideTextEl.innerHTML = `LEVEL 1 — <strong>WASD / Arrows</strong> move • Wheel <strong>${ringNum}</strong> selected (<strong>1-3 / Tab</strong>) • <strong>Q / E</strong> or Drag to align`;
+        guideTextEl.innerHTML = `<strong>GOAL:</strong> Rotate each circle so its green dot is at the <strong>TOP</strong> • Wheel <strong>${ringNum}</strong>: press <strong>Q / E</strong> (or Drag)`;
       }
     }
   }
