@@ -385,6 +385,21 @@
     overlay.classList.add("hidden");
   }
 
+  function completeLevel() {
+    gameState = "complete";
+    score += 100;
+    if (score > bestScore) {
+      bestScore = score;
+      localStorage.setItem(STORAGE_KEY, String(bestScore));
+    }
+    updateHUD();
+    burst(player.x, player.y, "#8effbd", 36);
+    overlayTitle.textContent = "LEVEL 1 COMPLETE";
+    overlayDesc.textContent = `Hydra constellation revealed and the sky portal activated! Final score: ${score}.`;
+    startBtn.textContent = "Play Again";
+    overlay.classList.remove("hidden");
+  }
+
   function endGame() {
     gameState = "gameover";
     if (score > bestScore) {
@@ -1354,6 +1369,16 @@
         const pushR = dist < b.r ? b.r - minGap : b.r + minGap;
         player.x = b.cx + (dx / dist) * pushR;
         player.y = b.cy + (dy / dist) * pushR;
+      }
+    }
+
+    // Level completion condition: constellation revealed AND player reaches the active portal entrance
+    if (planisphere.aligned) {
+      const portalGateX = width * 0.5;
+      const portalGateY = height * 0.46 + 12;
+      if (Math.hypot(player.x - portalGateX, player.y - portalGateY) < 48) {
+        completeLevel();
+        return;
       }
     }
 
