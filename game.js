@@ -18,6 +18,9 @@
   const startBtn = document.getElementById("startBtn");
   const hudRestartBtn = document.getElementById("hudRestartBtn");
   const hudHintBtn = document.getElementById("hudHintBtn");
+  const hudHelpBtn = document.getElementById("hudHelpBtn");
+  const helpModal = document.getElementById("helpModal");
+  const closeHelpBtn = document.getElementById("closeHelpBtn");
 
   const STORAGE_KEY = "hydra_lanisphere_best";
   let bestScore = 0;
@@ -299,6 +302,17 @@
   }
   if (hudHintBtn) {
     hudHintBtn.addEventListener("click", useHint);
+  }
+  if (hudHelpBtn && helpModal) {
+    hudHelpBtn.addEventListener("click", () => helpModal.classList.remove("hidden"));
+  }
+  if (closeHelpBtn && helpModal) {
+    closeHelpBtn.addEventListener("click", () => helpModal.classList.add("hidden"));
+  }
+  if (helpModal) {
+    helpModal.addEventListener("click", (e) => {
+      if (e.target === helpModal) helpModal.classList.add("hidden");
+    });
   }
 
   let gameState = "menu"; // menu | playing | gameover | complete
