@@ -7,6 +7,7 @@
   const segmentEl = document.getElementById("segmentValue");
   const phaseEl = document.getElementById("phaseValue");
   const phaseTimerEl = document.getElementById("phaseTimerValue");
+  const guideTextEl = document.getElementById("guideText");
   const overlay = document.getElementById("overlay");
   const overlayTitle = document.getElementById("overlayTitle");
   const overlayDesc = document.getElementById("overlayDesc");
@@ -408,6 +409,14 @@
     }
     if (phaseTimerEl) {
       phaseTimerEl.textContent = `${phaseState.timer.toFixed(1)}s`;
+    }
+    if (guideTextEl) {
+      if (planisphere.aligned) {
+        guideTextEl.innerHTML = "<strong>PORTAL OPEN</strong> — Hydra constellation revealed! The central floodgate is unlocked.";
+      } else {
+        const ringNum = planisphere.activeRing + 1;
+        guideTextEl.innerHTML = `LEVEL 1 — <strong>WASD / Arrows</strong> move • Wheel <strong>${ringNum}</strong> selected (<strong>1-3 / Tab</strong>) • <strong>Q / E</strong> or Drag to align`;
+      }
     }
   }
 
