@@ -202,7 +202,7 @@
       return;
     }
 
-    if ((k === " " || k === "enter") && gameState !== "playing") {
+    if ((k === " " || e.code === "Space" || k === "enter") && gameState !== "playing") {
       e.preventDefault();
       startGame(currentLevel);
       return;
